@@ -106,14 +106,22 @@ export default function BookingSystem() {
   const [activeTab, setActiveTab] = useState<"guide" | "wizard">("wizard");
   const [step, setStep] = useState<BookingStep>(0);
   const [booking, setBooking] = useState<BookingState>(() => {
+    const category = searchParams.get("category") ?? "";
+    const eventType = category.startsWith("weddings") ? "wedding"
+      : category.startsWith("corporate") ? "corporate"
+      : category.startsWith("social") ? "social-party"
+      : category.startsWith("educational") ? "educational"
+      : category.startsWith("concerts") ? "concert"
+      : category.startsWith("religious") ? "religious"
+      : category || "wedding";
     const details = [
-      searchParams.get("format") && `Wedding format: ${searchParams.get("format")}`,
+      searchParams.get("format") && `Format: ${searchParams.get("format")}`,
       searchParams.get("variant") && `Variant: ${searchParams.get("variant")}`,
       searchParams.get("functions") && `Functions: ${searchParams.get("functions")}`,
       searchParams.get("service") && `Services: ${searchParams.get("service")}`,
     ].filter(Boolean).join("; ");
     return routeVendorId
-      ? { ...EMPTY_BOOKING, eventType: "wedding", vendorId: routeVendorId, requirements: details }
+      ? { ...EMPTY_BOOKING, eventType, vendorId: routeVendorId, requirements: details }
       : EMPTY_BOOKING;
   });
   const [availTab, setAvailTab] = useState<AvailTab>("full");

@@ -8,7 +8,6 @@ import { hasActiveFilters } from "@/lib/marketplaceVendorMatch";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
 
-const eventTypes = ["Wedding", "Corporate", "College Fest", "Birthday", "Concert", "Religious", "Sangeet", "Conference"];
 const cities = ["Mumbai", "Delhi", "Bangalore", "Hyderabad", "Pune", "Chennai", "Jaipur", "Kolkata", "Goa", "Ahmedabad"];
 
 // min / max are kept so the Vendors page can filter with them later (null = no limit).
@@ -47,19 +46,17 @@ const ITEM_CLASS =
 export const Hero = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
-  const [selectedType, setSelectedType] = useState("");
+  const [selectedType] = useState("");
   const [selectedGuests, setSelectedGuests] = useState("");
   const [selectedBudget, setSelectedBudget] = useState("");
 
   const [cityOpen, setCityOpen] = useState(false);
-  const [typeOpen, setTypeOpen] = useState(false);
   const [guestsOpen, setGuestsOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const navigate = useNavigate();
 
   const closeAllMenus = () => {
     setCityOpen(false);
-    setTypeOpen(false);
     setGuestsOpen(false);
     setBudgetOpen(false);
   };
@@ -69,7 +66,6 @@ export const Hero = () => {
     params.set("browse", "1");
     if (searchQuery) params.set("q", searchQuery);
     if (selectedCity) params.set("city", selectedCity);
-    if (selectedType) params.set("type", selectedType);
 
     const guests = GUEST_OPTIONS.find((g) => g.label === selectedGuests);
     if (guests) {
@@ -164,7 +160,7 @@ export const Hero = () => {
               </div>
 
               {/* Row 2: filters */}
-              <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2">
+              <div className="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2">
                 {/* City */}
                 <div className="relative" onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => toggle(setCityOpen, cityOpen)} className={TRIGGER_CLASS}>
@@ -189,24 +185,11 @@ export const Hero = () => {
 
                 {/* Event type */}
                 <div className="relative" onClick={(e) => e.stopPropagation()}>
-                  <button onClick={() => toggle(setTypeOpen, typeOpen)} className={TRIGGER_CLASS}>
+                  <button onClick={() => navigate("/categories")} className={TRIGGER_CLASS}>
                     <Calendar className="w-4 h-4 text-gold flex-shrink-0" />
-                    <span className="flex-1 text-left truncate">{selectedType || "Event Type"}</span>
-                    <ChevronDown className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform ${typeOpen ? "rotate-180" : ""}`} />
+                    <span className="flex-1 text-left truncate">Event Type</span>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
                   </button>
-                  {typeOpen && (
-                    <div data-lenis-prevent className={LIST_CLASS}>
-                      {eventTypes.map((type) => (
-                        <button
-                          key={type}
-                          onClick={() => { setSelectedType(type); setTypeOpen(false); }}
-                          className={ITEM_CLASS}
-                        >
-                          {type}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 {/* Number of guests */}

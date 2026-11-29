@@ -28,6 +28,7 @@ import { ModerationToasts, AdminModeration } from "@/components/chat/moderation"
 import MyReels from "./pages/MyReels";
 import EventFlow from "@/flow/EventFlow";
 import LegacyCategoryRedirect from "@/flow/LegacyCategoryRedirect";
+import ExploreCategories from "@/components/explore/ExploreCategories";
 
 const queryClient = new QueryClient();
 
@@ -57,6 +58,7 @@ const App = () => (
               <Route path="/category/*" element={<LegacyCategoryRedirect />} />
               <Route path="/subcategory/*" element={<LegacyCategoryRedirect />} />
               <Route path="/events/*" element={<EventFlow />} />
+              <Route path="/categories" element={<ExploreCategories />} />
               <Route path="/book/:vendorId" element={<BookingSystem />} />
               <Route path="/vendor-dashboard" element={<VendorDashboard />} />
               <Route path="/how-it-works" element={<HowItWorks />} />

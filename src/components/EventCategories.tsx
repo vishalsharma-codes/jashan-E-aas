@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import { eventCategories } from "@/lib/categoryData";
-import { CategoryMindmap } from "./outerCategory/CategoryMindmap";
 import { categoryRoute } from "@/flow/categoryRoutes";
+import { useNavigate } from "react-router-dom";
 
 import agriculturalImg from "./outerCategory/categoryImages/agricultural-rural-events.jpg";
 import automotiveImg from "./outerCategory/categoryImages/automotive-events.jpg";
@@ -82,7 +82,7 @@ const PAUSE_EASE_MS = 250; // how softly it slows/resumes on hover
 const NUDGE_EASE_MS = 220; // how softly the arrow buttons glide
 
 export const EventCategories = () => {
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false);
+  const navigate = useNavigate();
 
   const viewportRef = useRef<HTMLDivElement>(null); // clipping window
   const trackRef = useRef<HTMLDivElement>(null); // the moving strip
@@ -251,7 +251,7 @@ export const EventCategories = () => {
 
 <button
   type="button"
-  onClick={() => setIsCategoryOpen(true)}
+  onClick={() => navigate("/categories")}
   className="group inline-flex items-center gap-2 whitespace-nowrap font-display text-sm font-semibold text-gold transition-colors duration-300 hover:text-gold/60 sm:text-base"
 >
   View All Categories
@@ -287,10 +287,6 @@ export const EventCategories = () => {
         </div>
       </section>
 
-      <CategoryMindmap
-        isOpen={isCategoryOpen}
-        onClose={() => setIsCategoryOpen(false)}
-      />
     </>
   );
 };

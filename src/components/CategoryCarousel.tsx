@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { categoryRoute } from "@/flow/categoryRoutes";
 
 /* Auto-load category images */
@@ -469,12 +469,12 @@ export default function CategoryCarousel({
           ))}
         </div>
 
-        <a
-          href="/categories"
+        <Link
+          to="/categories"
           className="font-serif text-sm font-semibold text-[#C44A68] hover:underline"
         >
           View All Categories →
-        </a>
+        </Link>
       </div>
     </section>
   );

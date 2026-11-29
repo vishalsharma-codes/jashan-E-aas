@@ -20,9 +20,12 @@ export const CATEGORIES: TaxCategory[] = TAXONOMY.map((source) => ({
   formats: source.formats.map((label) => {
     const parsed = splitLabel(label);
     return { id: slug(parsed.name), name: parsed.name, variants: parsed.variants,
-      ...(source.id === "CAT-01" && slug(parsed.name) === "theme-based-weddings" ? { moreVariants: ["Modern Minimalist", "Forest"] } : {}) };
+      ...(source.id === "CAT-01" && slug(parsed.name) === "theme-based-weddings" ? { moreVariants: ["Modern Minimalist", "Forest", "Rooftop"] } : {}) };
   }),
-  functions: source.subEvents.map((name, i) => ({ id: `${source.id}-F${i + 1}`, name })),
+  functions: source.subEvents.map((label, i) => {
+    const parsed = splitLabel(label);
+    return { id: `${source.id}-F${i + 1}`, name: parsed.name, detail: parsed.variants.join(", ") || undefined };
+  }),
   services: source.services.map((label, i) => {
     const parsed = splitLabel(label);
     return { id: source.id === "CAT-01" ? String(i + 1) : `${source.id}-S${i + 1}`, name: parsed.name, detail: parsed.variants.join(", ") || undefined };

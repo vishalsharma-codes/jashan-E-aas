@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { MouseEvent } from "react";
 import { motion } from "framer-motion";
 import { Menu, X, Grid3X3 } from "lucide-react";
-import { CategoryMindmap } from "./outerCategory/CategoryMindmap";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
@@ -23,24 +22,7 @@ const navLinks = [
 
 export const Navbar = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const location = useLocation();
-  const [isCategoryOpen, setIsCategoryOpen] = useState(() => Boolean(window.history.state?.mindmap));
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (location.state?.openEventTypeOverlay) {
-      setIsCategoryOpen(true);
-      navigate(location.pathname, { replace: true, state: null });
-    }
-  }, [location.pathname, location.state, navigate]);
-
-  useEffect(() => {
-    const syncOverlayWithHistory = (event: PopStateEvent) => {
-      if (event.state?.mindmap) setIsCategoryOpen(true);
-    };
-    window.addEventListener("popstate", syncOverlayWithHistory);
-    return () => window.removeEventListener("popstate", syncOverlayWithHistory);
-  }, []);
 
   const auth = useAuth() as { user: any; loading?: boolean; isLoading?: boolean };
   const user = auth.user;
@@ -133,7 +115,7 @@ export const Navbar = () => {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4 }}
-                onClick={() => setIsCategoryOpen(true)}
+                onClick={() => navigate("/categories")}
                 className="font-display text-base font-bold tracking-tight text-[#4A1230] hover:text-[#C44A68] transition-colors"
                 aria-label="Browse Categories"
               >
@@ -207,7 +189,7 @@ export const Navbar = () => {
               <button
                 onClick={() => {
                   setIsMobileMenuOpen(false);
-                  setIsCategoryOpen(true);
+                  navigate("/categories");
                 }}
                 className="flex items-center gap-2 text-gold font-medium"
               >
@@ -218,7 +200,6 @@ export const Navbar = () => {
           </motion.div>
         )}
       </nav>
-      <CategoryMindmap isOpen={isCategoryOpen} onClose={() => setIsCategoryOpen(false)} />
     </>
   );
 };
