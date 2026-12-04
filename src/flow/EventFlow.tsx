@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Search } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
 import { getCategory, type TaxCategory, type TaxItem } from "@/lib/eventTaxonomy";
 import { useLiveVendors } from "@/lib/liveVedors";
 
@@ -22,6 +23,10 @@ const themeImage = (name: string) => {
   const key = name.toLowerCase().replace(/\s+/g, "-");
   const path = Object.keys(weddingThemeFiles).find((candidate) => candidate.toLowerCase().includes(`${key}-wedding`));
   return path ? weddingThemeFiles[path] : undefined;
+};
+const formatImage = (cat: TaxCategory, f: { id: string }) => {
+  const path = Object.keys(weddingThemeFiles).find((p) => p.toLowerCase().includes(f.id));
+  return (path && weddingThemeFiles[path]) || CATEGORY_IMAGES[cat.slug];
 };
 const imageById: Record<string, string> = {
   "CAT-01": "weddings", "CAT-02": "corporate-events", "CAT-03": "social-parties", "CAT-04": "educational-events",
@@ -50,8 +55,9 @@ function Shell({
 }: { step: number; cat: TaxCategory; title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   const navigate = useNavigate();
   return (
-    <div className="min-h-screen bg-[#FFF6F2] text-[#4A3440]">
-      <div className="mx-auto max-w-6xl px-6 pb-32 pt-8">
+    <div className="min-h-screen bg-background text-foreground">
+      <Navbar />
+      <div className="mx-auto max-w-6xl px-6 pb-32 pt-24">
         <div className="flex flex-wrap items-center gap-3">
           <button onClick={() => navigate(-1)}
             className="flex items-center gap-2 rounded-xl border border-[#C44A68]/40 px-4 py-2 text-sm text-[#C44A68]">
@@ -80,17 +86,23 @@ function Shell({
 
 function PickCard({ title, sub, image, onClick }: { title: string; sub?: string; image?: string; onClick: () => void }) {
   return (
-    <div role="link" tabIndex={0} onClick={onClick}
+    <div
+      role="link"
+      tabIndex={0}
+      onClick={onClick}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick())}
-      className="group relative h-48 cursor-pointer overflow-hidden rounded-2xl border border-[#C44A68]/25 bg-gradient-to-br from-[#FFF1EC] to-[#FBE4DB] transition hover:border-[#C44A68]">
-      {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70 transition group-hover:scale-105" />}
-      {image && <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />}
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-5">
-        <div>
-          <h3 className="font-serif text-xl font-bold">{title}</h3>
-          {sub && <p className="mt-1 text-xs text-white/70">{sub}</p>}
+      className="group relative h-48 cursor-pointer overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-[#FFD9C7] via-[#FBD3DC] to-[#E9BCCB] shadow-md transition hover:-translate-y-1 hover:border-primary hover:shadow-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      {image && <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#2b1a22]/90 via-[#2b1a22]/35 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-5">
+        <div className="min-w-0">
+          <h3 className="font-serif text-xl font-bold leading-tight text-white [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{title}</h3>
+          {sub && <p className="mt-1 text-xs text-white/85">{sub}</p>}
         </div>
-        <ArrowRight className={image ? "text-white" : "text-[#C44A68]"} size={20} />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/90 text-primary transition group-hover:bg-primary group-hover:text-white">
+          <ArrowRight size={18} />
+        </span>
       </div>
     </div>
   );
@@ -98,11 +110,11 @@ function PickCard({ title, sub, image, onClick }: { title: string; sub?: string;
 
 function StickyBar({ left, label, disabled, onClick }: { left: string; label: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#4A3440]/10 bg-[#FFF6F2]/95 backdrop-blur">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <span className="text-sm text-[#4A3440]/70">{left}</span>
+        <span className="text-sm text-muted-foreground">{left}</span>
         <button disabled={disabled} onClick={onClick}
-          className="rounded-xl bg-[#C44A68] px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
+          className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-gold-dark disabled:opacity-40">
           {label}
         </button>
       </div>
@@ -118,13 +130,13 @@ function MultiGrid({ items, selected, toggle }: { items: TaxItem[]; selected: st
         return (
           <button key={it.id} onClick={() => toggle(it.id)}
             className={`flex items-start justify-between gap-3 rounded-xl border p-4 text-left transition ${on
-              ? "border-[#C44A68] bg-[#C44A68]/10" : "border-[#4A3440]/10 hover:border-[#C44A68]/40"}`}>
+              ? "border-primary bg-primary/10" : "border-border bg-white hover:border-primary/50"}`}>
             <span>
-              <span className="block text-sm font-medium">{it.name}</span>
-              {it.detail && <span className="mt-1 block text-xs text-[#4A3440]/55">{it.detail}</span>}
+              <span className="block text-sm font-medium text-foreground">{it.name}</span>
+              {it.detail && <span className="mt-1 block text-xs text-muted-foreground">{it.detail}</span>}
             </span>
             <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on
-              ? "border-[#C44A68] bg-[#C44A68] text-white" : "border-[#4A3440]/30"}`}>
+              ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"}`}>
               {on && <Check size={12} />}
             </span>
           </button>
@@ -146,8 +158,7 @@ function FormatStep() {
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {cat.formats.map((f) => (
           <PickCard key={f.id} title={f.name}
-            sub={f.variants.length ? f.variants.slice(0, 4).join(" · ") + (f.variants.length > 4 ? " & more" : "") : undefined}
-            image={CATEGORY_IMAGES[cat.slug]}
+            image={formatImage(cat, f)}
             onClick={() => navigate(f.variants.length ? `/events/${cat.slug}/${f.id}` : `/events/${cat.slug}/${f.id}/all/functions`)} />
         ))}
       </div>
@@ -164,7 +175,7 @@ function VariantStep() {
   if (!fmt.variants.length) return <Navigate to={`/events/${cat.slug}/${fmt.id}/all/functions`} replace />;
   return (
     <Shell step={2} cat={cat} title={`Select ${fmt.name.replace(/s$/, "")} Variant`}>
-      {fmt.moreVariants?.length ? <div className="mb-5 flex justify-end"><button className="text-sm text-[#d4af37]" onClick={() => setShowMoreThemes((value) => !value)}>{showMoreThemes ? "Fewer themes" : "More themes"}</button></div> : null}
+      {fmt.moreVariants?.length ? <div className="mb-5 flex justify-end"><button className="text-sm text-primary" onClick={() => setShowMoreThemes((value) => !value)}>{showMoreThemes ? "Fewer themes" : "More themes"}</button></div> : null}
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {[...fmt.variants, ...(showMoreThemes ? fmt.moreVariants ?? [] : [])].map((v) => (
           <PickCard key={v} title={v} image={themeImage(v) ?? CATEGORY_IMAGES[cat.slug]}
@@ -207,7 +218,7 @@ function FunctionsStep() {
         disabled={required && selected.length === 0}
         onClick={() => navigate(`${base}/services?${sp.toString()}`)} />}>
       <div className="mb-4 flex justify-end">
-        <button className="text-sm text-[#d4af37]" onClick={() => setAll(selected.length === all.length ? [] : all)}>
+        <button className="text-sm text-primary" onClick={() => setAll(selected.length === all.length ? [] : all)}>
           {selected.length === all.length ? "Clear all" : "Select all"}
         </button>
       </div>
@@ -230,9 +241,9 @@ function ServicesStep() {
         disabled={selected.length === 0}
         onClick={() => navigate(`${base}/vendors?${sp.toString()}`)} />}>
       <div className="relative mx-auto mb-6 max-w-md">
-        <Search size={16} className="absolute left-3 top-3 text-white/40" />
+        <Search size={16} className="absolute left-3 top-3 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search services"
-          className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#d4af37]" />
+          className="w-full rounded-xl border border-border bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-primary" />
       </div>
       <MultiGrid items={list} selected={selected} toggle={toggle} />
     </Shell>
@@ -287,8 +298,8 @@ function VendorsStep() {
       footer={compare.length ? <StickyBar left={`${compare.length} of 3 selected`} label={`Compare (${compare.length})`}
         disabled={compare.length < 2}
         onClick={() => navigate(`/events/${cat.slug}/compare?c=${compare.join(",")}&fm=${format}&vr=${variant}&f=${sp.get("f") ?? ""}&s=${sp.get("s") ?? ""}`)} /> : undefined}>
-      {loading ? <p className="py-12 text-center text-white/60">Loading vendors…</p> : results.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/15 p-12 text-center text-white/60">
+      {loading ? <p className="py-12 text-center text-muted-foreground">Loading vendors…</p> : results.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-12 text-center text-muted-foreground">
           No vendors yet for these services. Try fewer services, or check back soon.
         </div>
       ) : (
@@ -297,16 +308,16 @@ function VendorsStep() {
             const id = vId(v);
             const on = compare.includes(id);
             return (
-              <div key={id} className={`rounded-2xl border p-5 ${on ? "border-[#d4af37]" : "border-white/10"}`}>
+              <div key={id} className={`rounded-2xl border bg-white p-5 ${on ? "border-primary" : "border-border"}`}>
                 <h3 className="font-serif text-lg font-bold">{vName(v)}</h3>
-                <p className="mt-1 text-sm text-white/60">{[v.location, v.category].filter(Boolean).join(" · ")}</p>
-                {v.rating != null && <p className="mt-2 text-sm text-[#d4af37]">★ {v.rating}</p>}
+                <p className="mt-1 text-sm text-muted-foreground">{[v.location, v.category].filter(Boolean).join(" · ")}</p>
+                {v.rating != null && <p className="mt-2 text-sm text-primary">★ {v.rating}</p>}
                 <div className="mt-4 flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm text-white/70">
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">
                     <input type="checkbox" checked={on} onChange={() => toggleCompare(id)} /> Compare
                   </label>
                   <button onClick={() => navigate(`/vendors/${profileSlug(v)}`)}
-                    className="rounded-lg border border-[#d4af37]/60 px-3 py-1.5 text-xs text-[#d4af37]">View</button>
+                    className="rounded-lg border border-primary/60 px-3 py-1.5 text-xs text-primary">View</button>
                 </div>
               </div>
             );
@@ -336,17 +347,17 @@ function CompareStep() {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead>
-            <tr><th className="p-3 text-left text-white/50" />
+            <tr><th className="p-3 text-left text-muted-foreground" />
               {list.map((v) => <th key={vId(v)} className="p-3 text-left font-serif text-lg">{vName(v)}</th>)}</tr>
           </thead>
           <tbody>
             {rows.map(([label, fn]) => (
-              <tr key={label} className="border-t border-white/10">
-                <td className="p-3 text-white/50">{label}</td>
+              <tr key={label} className="border-t border-border">
+                <td className="p-3 text-muted-foreground">{label}</td>
                 {list.map((v) => <td key={vId(v)} className="p-3">{fn(v)}</td>)}
               </tr>
             ))}
-            <tr className="border-t border-white/10">
+            <tr className="border-t border-border">
               <td />
               {list.map((v) => (
                 <td key={vId(v)} className="p-3">
@@ -357,7 +368,7 @@ function CompareStep() {
                     functions: sp.get("f") ?? "",
                     service: sp.get("s") ?? "",
                   }).toString())}
-                    className="rounded-xl bg-[#d4af37] px-4 py-2 text-sm font-semibold text-black">Book</button>
+                    className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Book</button>
                 </td>
               ))}
             </tr>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
 import { CATEGORIES } from "@/lib/eventTaxonomy";
 import { categoryImages } from "./categoryImages";
 import MandalaBackground from "./MandalaBackground";
@@ -105,28 +106,34 @@ export default function ExploreCategories() {
     on ? ACCENT : img ? `url("${img}") center/cover` : "radial-gradient(circle at 35% 25%,#fffdfb,#f1e2dc)";
 
   return (
-    <div className="fixed inset-0 z-[100] overflow-y-auto" style={{ color: INK }} role="dialog" aria-modal="true" aria-label="Explore Event Categories">
+    <div className="relative min-h-screen" style={{ color: INK }}>
       <MandalaBackground />
+      <Navbar />
 
-      <div className="relative">
-        {/* header */}
-        <header className="sticky top-0 z-30 border-b border-[#b0546b]/10 bg-[#fdf1ec]/85 px-5 pb-4 pt-6 text-center backdrop-blur">
-          <h1 className="font-serif text-[28px] font-bold md:text-[40px]">Explore Event Categories</h1>
-          <p className="mt-1 text-[15px] text-[#8c7a80]">Discover, plan and celebrate every occasion</p>
+      <div className="relative pt-24">
+        <nav aria-label="Breadcrumb" className="mx-auto flex max-w-[1260px] items-center gap-3 px-5 text-sm text-[#8c7a80]">
           <button
             type="button"
             onClick={close}
-            aria-label="Close"
-            className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-[#b0546b]/30 bg-white/70 transition hover:bg-white md:right-7 md:top-6"
+            aria-label="Back"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#b0546b]/30 bg-white/80 text-[#4a3a40] transition hover:bg-white"
           >
-            <X size={20} />
+            <ChevronLeft size={18} />
           </button>
+          <Link to="/" className="hover:text-[#b0546b]">Home</Link>
+          <span>/</span>
+          <span className="font-medium text-[#4a3a40]">Categories</span>
+        </nav>
+
+        <header className="px-5 pb-2 pt-4 text-center">
+          <h1 className="font-serif text-[28px] font-bold md:text-[40px]">Explore Event Categories</h1>
+          <p className="mt-1 text-[15px] text-[#8c7a80]">Discover, plan and celebrate every occasion</p>
         </header>
 
         {/* stage */}
         <main
           ref={stageRef}
-          className="relative mx-auto w-full max-w-[1260px] h-[560px] min-[900px]:h-[clamp(600px,calc(100vh-130px),720px)]"
+          className="relative mx-auto w-full max-w-[1260px] h-[560px] min-[900px]:h-[clamp(600px,calc(100vh-220px),720px)]"
         >
           {/* ring (desktop only) */}
           {wide && (

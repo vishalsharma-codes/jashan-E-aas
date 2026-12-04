@@ -5,6 +5,7 @@ import { Star, Calendar, Search, MapPin, ChevronDown, Users, Wallet } from "luci
 import { Button } from "@/components/ui/button";
 import { HeroVendorMatches } from "@/components/HeroVendorMatches";
 import { hasActiveFilters } from "@/lib/marketplaceVendorMatch";
+import { CATEGORIES } from "@/lib/eventTaxonomy";
 import { Input } from "@/components/ui/input";
 import { useNavigate } from "react-router-dom";
 
@@ -46,17 +47,19 @@ const ITEM_CLASS =
 export const Hero = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
-  const [selectedType] = useState("");
+  const [selectedType, setSelectedType] = useState("");
   const [selectedGuests, setSelectedGuests] = useState("");
   const [selectedBudget, setSelectedBudget] = useState("");
 
   const [cityOpen, setCityOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
   const [guestsOpen, setGuestsOpen] = useState(false);
   const [budgetOpen, setBudgetOpen] = useState(false);
   const navigate = useNavigate();
 
   const closeAllMenus = () => {
     setCityOpen(false);
+    setTypeOpen(false);
     setGuestsOpen(false);
     setBudgetOpen(false);
   };
@@ -66,6 +69,7 @@ export const Hero = () => {
     params.set("browse", "1");
     if (searchQuery) params.set("q", searchQuery);
     if (selectedCity) params.set("city", selectedCity);
+    if (selectedType) params.set("event", selectedType);
 
     const guests = GUEST_OPTIONS.find((g) => g.label === selectedGuests);
     if (guests) {
@@ -105,7 +109,7 @@ export const Hero = () => {
       <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-[#FFF6F2] pointer-events-none" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-col items-center px-4 text-center">
-        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
+        <motion.div className="w-full" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
           {/* Badge */}
           <motion.div
             initial={{ scale: 0 }}
@@ -131,7 +135,7 @@ export const Hero = () => {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35 }}
-            className="max-w-5xl mx-auto mb-10"
+            className="w-full max-w-5xl mx-auto mb-10"
           >
             <div
               className="relative z-30 bg-white/80 backdrop-blur-md border border-gold/20 rounded-2xl p-2 shadow-[0_18px_50px_-18px_rgba(196,74,104,0.35)]"
@@ -160,9 +164,9 @@ export const Hero = () => {
               </div>
 
               {/* Row 2: filters */}
-              <div className="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2">
+              <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
                 {/* City */}
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <div className="relative min-w-0" onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => toggle(setCityOpen, cityOpen)} className={TRIGGER_CLASS}>
                     <MapPin className="w-4 h-4 text-gold flex-shrink-0" />
                     <span className="flex-1 text-left truncate">{selectedCity || "Select City"}</span>
@@ -184,16 +188,32 @@ export const Hero = () => {
                 </div>
 
                 {/* Event type */}
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
-                  <button onClick={() => navigate("/categories")} className={TRIGGER_CLASS}>
+                <div className="relative min-w-0" onClick={(e) => e.stopPropagation()}>
+                  <button onClick={() => toggle(setTypeOpen, typeOpen)} className={TRIGGER_CLASS}>
                     <Calendar className="w-4 h-4 text-gold flex-shrink-0" />
-                    <span className="flex-1 text-left truncate">Event Type</span>
-                    <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                    <span className="flex-1 text-left truncate">{selectedType || "Event Type"}</span>
+                    <ChevronDown className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform ${typeOpen ? "rotate-180" : ""}`} />
                   </button>
+                  {typeOpen && (
+                    <div data-lenis-prevent className={LIST_CLASS}>
+                      <button onClick={() => { setSelectedType(""); setTypeOpen(false); }} className={ITEM_CLASS}>
+                        All events
+                      </button>
+                      {CATEGORIES.map((c) => (
+                        <button
+                          key={c.id}
+                          onClick={() => { setSelectedType(c.shortName); setTypeOpen(false); }}
+                          className={ITEM_CLASS}
+                        >
+                          {c.shortName}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Number of guests */}
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <div className="relative min-w-0" onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => toggle(setGuestsOpen, guestsOpen)} className={TRIGGER_CLASS}>
                     <Users className="w-4 h-4 text-gold flex-shrink-0" />
                     <span className="flex-1 text-left truncate">{selectedGuests || "No. of Guests"}</span>
@@ -218,7 +238,7 @@ export const Hero = () => {
                 </div>
 
                 {/* Budget */}
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <div className="relative min-w-0" onClick={(e) => e.stopPropagation()}>
                   <button onClick={() => toggle(setBudgetOpen, budgetOpen)} className={TRIGGER_CLASS}>
                     <Wallet className="w-4 h-4 text-gold flex-shrink-0" />
                     <span className="flex-1 text-left truncate">{selectedBudget || "Budget"}</span>
