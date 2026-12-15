@@ -9,6 +9,8 @@
  * Put this file at src/lib/categoryTaxonomy.ts
  */
 
+import { EXCEL_FORMATS } from "./categoryFormats";
+
 export interface TaxonomyCategory {
   id: string;        // "CAT-01"
   slug: string;      // "weddings"  (use in URLs / filters)
@@ -17,6 +19,7 @@ export interface TaxonomyCategory {
   leadTime: string;
   scope: string;
   formats: string[];
+  subSubcategories?: Record<string, string[]>;
   subEvents: string[];
   services: string[]; // vendor service types, in the order they appear inside the event
 }
@@ -943,6 +946,14 @@ export const TAXONOMY: TaxonomyCategory[] = [
     ]
   }
 ];
+
+for (const category of TAXONOMY) {
+  const excel = EXCEL_FORMATS[category.id];
+  if (excel) {
+    category.formats = excel.formats;
+    category.subSubcategories = excel.subSubcategories;
+  }
+}
 
 
 /* ------------------------------------------------------------------ */

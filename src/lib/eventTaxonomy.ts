@@ -19,8 +19,11 @@ export const CATEGORIES: TaxCategory[] = TAXONOMY.map((source) => ({
   slug: source.id === "CAT-01" ? "weddings-pre-wedding-ceremonies" : source.slug,
   formats: source.formats.map((label) => {
     const parsed = splitLabel(label);
-    return { id: slug(parsed.name), name: parsed.name, variants: parsed.variants,
-      ...(source.id === "CAT-01" && slug(parsed.name) === "theme-based-weddings" ? { moreVariants: ["Modern Minimalist", "Forest", "Rooftop"] } : {}) };
+    // Tier 3 from the Excel sheet wins; otherwise use variants from the Tier 2 label.
+    const tier3 = source.subSubcategories?.[label];
+    const fromSheet = !!tier3?.length;
+    return { id: slug(parsed.name), name: parsed.name, variants: fromSheet ? tier3! : parsed.variants,
+      ...(!fromSheet && source.id === "CAT-01" && slug(parsed.name) === "theme-based-weddings" ? { moreVariants: ["Modern Minimalist", "Forest", "Rooftop"] } : {}) };
   }),
   functions: source.subEvents.map((label, i) => {
     const parsed = splitLabel(label);

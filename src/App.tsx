@@ -29,6 +29,7 @@ import MyReels from "./pages/MyReels";
 import EventFlow from "@/flow/EventFlow";
 import LegacyCategoryRedirect from "@/flow/LegacyCategoryRedirect";
 import ExploreCategories from "@/components/explore/ExploreCategories";
+import Explore3D from "@/components/outerCategory/Explore3D";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,7 @@ const App = () => (
               <Route path="/subcategory/*" element={<LegacyCategoryRedirect />} />
               <Route path="/events/*" element={<EventFlow />} />
               <Route path="/categories" element={<ExploreCategories />} />
+              <Route path="/explore-3d" element={<Explore3D />} />
               <Route path="/book/:vendorId" element={<BookingSystem />} />
               <Route path="/vendor-dashboard" element={<VendorDashboard />} />
               <Route path="/how-it-works" element={<HowItWorks />} />

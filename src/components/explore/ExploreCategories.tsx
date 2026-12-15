@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { CATEGORIES } from "@/lib/eventTaxonomy";
 import { categoryImages } from "./categoryImages";
 import MandalaBackground from "./MandalaBackground";
+import { CategoryDrawer, CategorySearch } from "@/components/outerCategory/ExploreExtras";
 
 const N = CATEGORIES.length;
 const SZ = [104, 82, 72, 68, 68]; // selected, neighbour, next, rest
@@ -35,6 +36,7 @@ export default function ExploreCategories() {
   const stageRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1200, h: 680 });
   const [cur, setCur] = useState(0); // selected category
+  const [drawer, setDrawer] = useState<{ index: number; formatId?: string } | null>(null);
   const [a, setA] = useState(0); // animated ring position (float)
   const curRef = useRef(0);
   const aRef = useRef(0);
@@ -93,7 +95,10 @@ export default function ExploreCategories() {
   }, [go]);
 
   const close = () => (window.history.length > 1 ? navigate(-1) : navigate("/"));
-  const open = (slug: string) => navigate(`/events/${slug}`);
+  const open = (slug: string) => {
+    const index = CATEGORIES.findIndex((category) => category.slug === slug);
+    if (index >= 0) { go(index); setDrawer({ index }); }
+  };
 
   /* ring geometry (px) */
   const { w, h } = size;
@@ -129,6 +134,14 @@ export default function ExploreCategories() {
           <h1 className="font-serif text-[28px] font-bold md:text-[40px]">Explore Event Categories</h1>
           <p className="mt-1 text-[15px] text-[#8c7a80]">Discover, plan and celebrate every occasion</p>
         </header>
+
+        <div className="mx-auto flex max-w-[1260px] flex-wrap items-center justify-center gap-3 px-4">
+          <CategorySearch onPick={(index, formatId) => { go(index); setDrawer({ index, formatId }); }} />
+          {wide && <button type="button" onClick={() => navigate("/explore-3d")}
+            className="mt-3 h-11 rounded-full border border-[#b0546b]/35 bg-white px-5 text-sm font-semibold text-[#b0546b] hover:bg-[#fdf1ec]">
+            Explore in 3D
+          </button>}
+        </div>
 
         {/* stage */}
         <main
@@ -314,6 +327,7 @@ export default function ExploreCategories() {
 
         <p className="pb-6 text-center text-[13px] text-[#8c7a80]">Click a circle or card, use the arrows, or press ← →</p>
       </div>
+      {drawer && <CategoryDrawer cat={CATEGORIES[drawer.index]} open onClose={() => setDrawer(null)} startFormat={drawer.formatId} />}
     </div>
   );
 }
