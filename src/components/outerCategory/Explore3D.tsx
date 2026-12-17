@@ -4,34 +4,42 @@
 // Ends at your existing vendors page:  /events/:category/:format/:variant/vendors?s=<service ids>
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, RotateCcw, RotateCw, Search, ZoomIn, ZoomOut, Home } from "lucide-react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CATEGORIES, getCategory } from "@/lib/eventTaxonomy";
 
 const ACCENT = "#b0546b";
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const EMOJI = ["💍","🏢","🎉","🎓","🎤","🪔","🏛️","🏆","🚩","❤️","👗","💻","🎪","🍽️","🎬","💡","🧘","🏘️","🌾","🏎️"];
+const EMOJI = ["\u{1F48D}","\u{1F3E2}","\u{1F389}","\u{1F393}","\u{1F3A4}","\u{1FA94}","\u{1F3DB}\uFE0F","\u{1F3C6}","\u{1F6A9}","\u2764\uFE0F","\u{1F457}","\u{1F4BB}","\u{1F3AA}","\u{1F37D}\uFE0F","\u{1F3AC}","\u{1F4A1}","\u{1F9D8}","\u{1F3D8}\uFE0F","\u{1F33E}","\u{1F3CE}\uFE0F"];
 const hue = (i: number, n: number, l = 58) => new THREE.Color().setHSL((i / n + 0.93) % 1, 0.55, l / 100);
 
 type Sel = { cat?: string; fmt?: string; variant?: string };
-type Item = { key: string; label: string; emoji?: string; color: THREE.Color };
+type Item = { key: string; label: string; emoji?: string; color: THREE.Color; kind?: string };
 
 /* ---------- small three helpers ---------- */
-function label(text: string, size = 1): THREE.Sprite {
-  const c = document.createElement("canvas");
-  c.width = 512; c.height = 112;
+const GOLD = 0xf0b429;
+/** Name pill. Wraps long names onto two lines, never cuts text, and (fixed=true) keeps a constant on-screen size. */
+function label(text: string, size = 1, pale = false, fixed = false, maxW = 330): THREE.Sprite {
+  const FONT = "700 38px Georgia, serif", LINE = 50, PADX = 30, PADY = 18;
+  const meas = document.createElement("canvas").getContext("2d")!; meas.font = FONT;
+  const words = text.split(" "); const lines: string[] = [];
+  for (const w of words) {
+    const cur = lines[lines.length - 1];
+    if (cur !== undefined && meas.measureText(cur + " " + w).width <= maxW) lines[lines.length - 1] = cur + " " + w; else lines.push(w);
+  }
+  const tw = Math.max(...lines.map((l) => meas.measureText(l).width));
+  const W = Math.ceil(tw + PADX * 2), H = lines.length * LINE + PADY * 2;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d")!;
-  g.font = "600 40px Georgia, serif";
-  const t = text.length > 26 ? text.slice(0, 25) + "…" : text;
-  const w = Math.min(500, g.measureText(t).width + 40);
-  g.fillStyle = "rgba(74,58,64,.88)";
-  g.beginPath(); g.roundRect((512 - w) / 2, 14, w, 84, 24); g.fill();
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(t, 256, 57);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(5.2 * size, 1.14 * size, 1); s.renderOrder = 10;
+  g.fillStyle = pale ? "rgba(255,214,208,.97)" : "rgba(74,38,56,.95)";
+  g.beginPath(); g.roundRect(0, 0, W, H, Math.min(30, H / 2)); g.fill();
+  g.font = FONT; g.fillStyle = pale ? "#5a2a3a" : "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+  lines.forEach((l, i) => g.fillText(l, W / 2, PADY + LINE / 2 + i * LINE + 2));
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: !fixed }));
+  const hh = fixed ? 0.032 * size * (H / 112) : 1.14 * size * (H / 112);
+  s.scale.set(hh * (W / H), hh, 1); s.center.set(0.5, 0); s.renderOrder = 10;
   return s;
 }
 function emoji(ch: string, size = 3): THREE.Sprite {
@@ -42,47 +50,131 @@ function emoji(ch: string, size = 3): THREE.Sprite {
 }
 const mat = (c: THREE.Color | number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, ...extra });
+type Col = THREE.Color | number;
+const box = (w: number, h: number, d: number, c: Col, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); return m;
+};
+const cyl = (rt: number, rb: number, h: number, c: Col, x = 0, y = 0, z = 0, seg = 20) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(c)); m.position.set(x, y, z); return m;
+};
+const cone = (r: number, h: number, c: Col, x = 0, y = 0, z = 0, seg = 4) => {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat(c)); m.position.set(x, y, z); if (seg === 4) m.rotation.y = Math.PI / 4; return m;
+};
 
-function island(it: Item): THREE.Group {
+/** One recognisable building per kind (about 5 x 5 footprint). */
+function model(kind: string, tint: THREE.Color): THREE.Group {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.8, 32), mat(0xf3d7cf)); base.position.y = -0.2;
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.3, 32), mat(it.color)); top.position.y = 0.3;
-  g.add(base, top);
-  [[-1.2, .4], [1.2, -.5], [0.2, 1.3]].forEach(([x, z], k) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2 + k * 0.5, 1.3), mat(0xfff6f0)); b.position.set(x, 1.1 + k * 0.25, z);
-    const r = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.9, 4), mat(it.color.clone().multiplyScalar(0.7))); r.position.set(x, 2.1 + k * 0.5, z); r.rotation.y = Math.PI / 4;
-    g.add(b, r);
-  });
-  if (it.emoji) { const e = emoji(it.emoji); e.position.y = 5; e.userData.float = true; g.add(e); }
-  const l = label(it.label); l.position.y = 3.9; g.add(l);
+  const roof = tint.clone().multiplyScalar(0.8);
+  if (kind === "castle") {
+    g.add(box(5, 2.4, 3.4, 0xe58a3a, 0, 1.2, 0));
+    for (const [x, z] of [[-2.5, -1.7], [2.5, -1.7], [-2.5, 1.7], [2.5, 1.7]]) { g.add(cyl(0.7, 0.7, 3.6, 0xe58a3a, x, 1.8, z)); g.add(cone(0.95, 1.2, 0xb23a2a, x, 4.2, z, 16)); }
+    for (let i = 0; i < 6; i++) g.add(box(0.5, 0.5, 0.4, 0xe58a3a, -2 + i * 0.8, 2.65, 1.7));
+    g.add(box(1.2, 1.5, 0.2, 0x5a2d1a, 0, 0.75, 1.75));
+  } else if (kind === "arch") {
+    g.add(box(5, 1.2, 3.4, 0xe6c9a0, 0, 0.6, 0));
+    const v = cyl(1.7, 1.7, 5, 0xeed8b4, 0, 1.2, 0); v.rotation.z = Math.PI / 2; v.scale.set(1, 1, 0.75); g.add(v);
+    g.add(box(5.1, 0.25, 0.5, 0x8a5a3a, 0, 2.7, 0.2));
+  } else if (kind === "tower") {
+    g.add(box(2.4, 6, 2.4, 0xf4f4f6, -0.6, 3, 0)); g.add(box(1.8, 3.4, 1.8, roof, 1.4, 1.7, 0.6)); g.add(box(2.5, 0.25, 2.5, 0x9fb1c2, -0.6, 6.1, 0));
+    for (let i = 0; i < 5; i++) g.add(box(2.5, 0.12, 2.5, 0xb8c4d0, -0.6, 1 + i * 1.1, 0));
+  } else if (kind === "stadium") {
+    const t = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.65, 10, 32), mat(0xe6c9a0)); t.rotation.x = Math.PI / 2; t.position.y = 0.7; g.add(t);
+    g.add(cyl(2.1, 2.1, 0.3, 0x1f9d55, 0, 0.35, 0, 32));
+  } else if (kind === "dome") {
+    g.add(box(4.2, 1.4, 4.2, 0xf6e6c8, 0, 0.7, 0));
+    for (const [x, z] of [[-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) g.add(cyl(0.25, 0.25, 2.2, GOLD, x, 2.4, z, 10));
+    const d = new THREE.Mesh(new THREE.SphereGeometry(1.8, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(GOLD, { metalness: 0.4, roughness: 0.4 })); d.position.y = 3.5; g.add(d);
+    g.add(cyl(0.05, 0.12, 1, GOLD, 0, 5.6, 0, 8));
+  } else if (kind === "tent") {
+    g.add(cone(2.8, 3.6, tint, 0, 1.8, 0, 14)); g.add(cone(2.82, 1.2, 0xffffff, 0, 3.4, 0, 14)); g.add(cyl(0.05, 0.05, 1.2, 0x5a2d1a, 0, 4.6, 0, 6));
+  } else if (kind === "glass") {
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(5, 2.6, 5), mat(0xcfe8ff, { transparent: true, opacity: 0.35, roughness: 0.1 })); gl.position.y = 1.4; g.add(gl);
+    g.add(box(5.1, 0.15, 5.1, 0x9fb1c2, 0, 2.75, 0));
+    for (const [x, z] of [[-1, -1], [1.2, 0.8], [0, 1.2]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), mat(0x4aa65a)); b.position.set(x, 0.9, z); g.add(b); }
+  } else { // house
+    g.add(box(3.6, 2, 3.2, 0xfff0dc, 0, 1, 0)); g.add(cone(3, 1.7, roof, 0, 2.85, 0)); g.add(box(0.6, 1.1, 0.6, 0x8a5a3a, 1.1, 2.8, -0.6)); g.add(box(0.8, 1.2, 0.1, 0x7a4a2a, 0, 0.6, 1.62));
+  }
   return g;
 }
-function pavilion(it: Item): THREE.Group {
+/** Green plot with tan border; the whole group is the clickable item. */
+function plot(it: Item, labelSize = 1.5): THREE.Group {
   const g = new THREE.Group();
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.5, 24), mat(0xf3d7cf));
-  const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2, 2.6), mat(it.color));
-  b.position.y = 1.2;
-  const r = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.4, 4), mat(it.color.clone().multiplyScalar(0.7))); r.position.y = 2.9; r.rotation.y = Math.PI / 4;
-  g.add(p, b, r);
-  const l = label(it.label, 1.05); l.position.y = 4.6; g.add(l);
+  g.add(box(7.6, 0.25, 7.6, 0xeed3a8, 0, 0.35, 0), box(6.8, 0.3, 6.8, 0x86a63a, 0, 0.55, 0));
+  const m = model(it.kind ?? "house", it.color); m.position.y = 0.7; g.add(m);
+  const l = label(it.label, labelSize, false, true); l.position.y = 7; g.add(l);
   return g;
+}
+function disc(R: number, color: Col): THREE.Group {
+  const g = new THREE.Group();
+  g.add(cyl(R, R * 1.04, 0.7, color, 0, 0, 0, 64));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.3, 8, 96), mat(GOLD)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.38; g.add(rim);
+  return g;
+}
+function path(a: THREE.Vector3, b: THREE.Vector3, w = 0.8): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(a.distanceTo(b), 0.1, w), mat(0xf5c518));
+  m.position.copy(a).add(b).multiplyScalar(0.5); m.position.y = 0.45; m.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x); return m;
 }
 function booth(it: Item, picked: boolean): THREE.Group {
   const g = new THREE.Group();
-  const b = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.5, 1.2), mat(it.color));
-  b.position.y = 0.75; b.name = "body";
-  const t = new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 1.5), mat(0xffffff)); t.position.y = 1.6;
-  g.add(b, t);
-  const l = label(it.label, 0.62); l.position.y = 2.5; g.add(l);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.4, 1.3), mat(it.color));
+  b.position.y = 0.7; b.name = "body";
+  g.add(b, box(2.3, 0.18, 1.7, 0xffffff, 0, 1.5, 0), box(2.3, 0.1, 0.5, it.color, 0, 1.38, 0.95));
+  const l = label(it.label, 0.75, false, false, 250); l.position.y = 1.9; g.add(l);
+  const tick = emoji("\u2705", 1.3); tick.name = "tick"; tick.position.set(1, 1.9, 0.6); g.add(tick);
   markPicked(g, picked);
   return g;
 }
 function markPicked(g: THREE.Object3D, on: boolean) {
   const body = g.getObjectByName("body") as THREE.Mesh | undefined;
-  if (body) { const m = body.material as THREE.MeshStandardMaterial; m.emissive.set(on ? 0xb0546b : 0x000000); m.emissiveIntensity = on ? 0.7 : 0; }
-  g.userData.picked = on; g.scale.setScalar(on ? 1.12 : 1);
+  if (body) { const m = body.material as THREE.MeshStandardMaterial; m.emissive.set(on ? 0xb0546b : 0x000000); m.emissiveIntensity = on ? 0.55 : 0; }
+  const tick = g.getObjectByName("tick"); if (tick) tick.visible = on;
+  g.userData.picked = on; g.scale.setScalar(on ? 1.1 : 1);
 }
 const keyOf = (o: THREE.Object3D | null): THREE.Object3D | null => { while (o && !o.userData.key) o = o.parent; return o; };
+const noRay = (o: THREE.Object3D) => { o.raycast = () => {}; return o; };
+
+/** Four themed islands around a golden hub, like the reference world. */
+const ISLANDS = [
+  { name: "Celebrations", at: [0, -34], col: 0xffb6c8, ids: ["CAT-01", "CAT-03", "CAT-06", "CAT-13", "CAT-14"] },
+  { name: "Entertainment", at: [-40, 4], col: 0xff9ee8, ids: ["CAT-05", "CAT-15", "CAT-11", "CAT-08", "CAT-20"] },
+  { name: "Business", at: [40, 0], col: 0xd6c2ee, ids: ["CAT-02", "CAT-04", "CAT-07", "CAT-16", "CAT-09", "CAT-12"] },
+  { name: "Community", at: [2, 38], col: 0xc9e8a8, ids: ["CAT-17", "CAT-10", "CAT-18", "CAT-19"] },
+];
+const KIND: Record<string, string> = {
+  "CAT-01": "castle", "CAT-02": "tower", "CAT-03": "house", "CAT-04": "arch", "CAT-05": "stadium", "CAT-06": "dome", "CAT-07": "arch",
+  "CAT-08": "stadium", "CAT-09": "dome", "CAT-10": "house", "CAT-11": "glass", "CAT-12": "tower", "CAT-13": "tent", "CAT-14": "dome",
+  "CAT-15": "arch", "CAT-16": "tower", "CAT-17": "glass", "CAT-18": "house", "CAT-19": "house", "CAT-20": "arch",
+};
+const VILLAGE = ["house", "tent", "dome", "arch", "castle"];
+
+function buildWorld(content: THREE.Group) {
+  const water = new THREE.Mesh(new THREE.CircleGeometry(98, 80), mat(0x516fa6, { roughness: 0.35, metalness: 0.15 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = -0.5; content.add(noRay(water));
+  const n = 900, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const r = 96 * Math.sqrt(Math.random()), a = Math.random() * 6.283; pos.set([Math.cos(a) * r, -0.35, Math.sin(a) * r], i * 3); }
+  const sp = new THREE.BufferGeometry(); sp.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  content.add(noRay(new THREE.Points(sp, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, transparent: true, opacity: 0.8 }))));
+
+  const hub = new THREE.Group(); hub.add(disc(5.2, 0xfbe7b5));
+  const tm = model("dome", new THREE.Color(GOLD)); tm.scale.setScalar(0.8); tm.position.y = 0.4; hub.add(tm);
+  const hl = label("JASHAN-E-AAS", 1.5, true, true); hl.position.y = 6; hub.add(hl); content.add(hub);
+
+  ISLANDS.forEach((isl) => {
+    const c = new THREE.Vector3(isl.at[0], 0, isl.at[1]);
+    const d = disc(19, isl.col); d.position.copy(c); content.add(d);
+    content.add(path(new THREE.Vector3(0, 0, 0), c, 1));
+    const gl = label(isl.name, 1.7, true, true); gl.position.set(c.x, 1.2, c.z); content.add(gl);
+    isl.ids.forEach((id, k) => {
+      const cat = getCategory(id); if (!cat) return;
+      const a = (k / isl.ids.length) * Math.PI * 2 - Math.PI / 2, R = isl.ids.length > 5 ? 11.5 : 10.5;
+      const p = new THREE.Vector3(c.x + Math.cos(a) * R, 0, c.z + Math.sin(a) * R);
+      const idx = CATEGORIES.findIndex((x) => x.id === id);
+      const g = plot({ key: id, label: cat.shortName, color: hue(idx, CATEGORIES.length, 60), kind: KIND[id] }, 1.15);
+      g.position.copy(p); g.userData.key = id; content.add(g);
+      content.add(path(c, p, 0.7));
+    });
+  });
+}
 
 /* ---------- component ---------- */
 export default function Explore3D() {
@@ -100,7 +192,11 @@ export default function Explore3D() {
   // refs so the (once-created) three.js handlers always see fresh state
   const api = useRef({ level, sel, cat, fmt, picked, setSel, setPicked });
   api.current = { level, sel, cat, fmt, picked, setSel, setPicked };
-  const three = useRef<{ content: THREE.Group; goTo: (p: THREE.Vector3, t: THREE.Vector3) => void } | null>(null);
+  const three = useRef<{
+    content: THREE.Group; goTo: (p: THREE.Vector3, t: THREE.Vector3) => void;
+    zoom: (f: number) => void; orbit: (a: number) => void; reset: () => void; spin: (on: boolean) => void;
+  } | null>(null);
+  const [spinning, setSpinning] = useState(false);
 
   /* scene setup (once) */
   useEffect(() => {
@@ -108,17 +204,34 @@ export default function Explore3D() {
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch { setNoGL(true); return; }
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); el.appendChild(renderer.domElement);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfdf1ec); scene.fog = new THREE.Fog(0xfdf1ec, 60, 130);
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300); camera.position.set(0, 34, 46);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xf2d3cc, 1.1));
-    const sun = new THREE.DirectionalLight(0xfff0e6, 1.4); sun.position.set(20, 40, 15); scene.add(sun);
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 64), mat(0xf7e3dc)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.7; scene.add(ground);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfdf1ec); scene.fog = new THREE.Fog(0xfdf1ec, 130, 280);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600); camera.position.set(0, 48, 68);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xf2d3cc, 1.25));
+    const sun = new THREE.DirectionalLight(0xfff0e6, 1.4); sun.position.set(40, 80, 30); scene.add(sun);
+    renderer.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, far: 300 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0005;
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), mat(0xf7e3dc)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.9; scene.add(ground);
     const content = new THREE.Group(); scene.add(content);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.1; controls.minDistance = 6; controls.maxDistance = 80;
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.1; controls.minDistance = 6; controls.maxDistance = 140;
 
-    let goal: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
-    three.current = { content, goTo: (p, t) => { goal = { p, t }; } };
+    // camera fly-in: the moment the user touches the scene, the fly-in stops so they are never fought
+    let goal: { p: THREE.Vector3; t: THREE.Vector3; n: number } | null = null;
+    let home: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
+    controls.addEventListener("start", () => { goal = null; });
+    controls.zoomSpeed = 1.2; controls.rotateSpeed = 0.9; controls.panSpeed = 0.9; controls.screenSpacePanning = true;
+    const place = (o: THREE.Vector3) => {
+      o.setLength(THREE.MathUtils.clamp(o.length(), controls.minDistance, controls.maxDistance));
+      camera.position.copy(controls.target).add(o);
+    };
+    three.current = {
+      content,
+      goTo: (p, t) => { home = { p: p.clone(), t: t.clone() }; goal = { p, t, n: 0 }; },
+      zoom: (f) => { goal = null; place(camera.position.clone().sub(controls.target).multiplyScalar(f)); },
+      orbit: (a) => { goal = null; place(camera.position.clone().sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); },
+      reset: () => { if (home) goal = { p: home.p.clone(), t: home.t.clone(), n: 0 }; },
+      spin: (on) => { controls.autoRotate = on; controls.autoRotateSpeed = 1.2; },
+    };
 
     const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
     resize(); const ro = new ResizeObserver(resize); ro.observe(el);
@@ -128,12 +241,13 @@ export default function Explore3D() {
       const r = renderer.domElement.getBoundingClientRect();
       mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(mouse, camera);
-      const h = ray.intersectObjects(content.children, true).find((x) => !(x.object as THREE.Sprite).isSprite) ?? ray.intersectObjects(content.children, true)[0];
-      return h ? keyOf(h.object) : null;
+      for (const h of ray.intersectObjects(content.children, true)) { const k = keyOf(h.object); if (k) return k; }
+      return null;
     };
     let down = { x: 0, y: 0 }, hover: THREE.Object3D | null = null;
     const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; };
     const onMove = (e: PointerEvent) => {
+      if (e.buttons) return; // dragging / panning: leave the camera alone
       const o = hit(e); renderer.domElement.style.cursor = o ? "pointer" : "grab";
       if (hover && hover !== o) hover.scale.setScalar(hover.userData.picked ? 1.12 : 1);
       if (o) o.scale.setScalar(1.1); hover = o;
@@ -155,8 +269,8 @@ export default function Explore3D() {
       raf = requestAnimationFrame(loop);
       const t = clock.getElapsedTime();
       if (goal) {
-        camera.position.lerp(goal.p, 0.06); controls.target.lerp(goal.t, 0.06);
-        if (camera.position.distanceTo(goal.p) < 0.1) goal = null;
+        camera.position.lerp(goal.p, 0.08); controls.target.lerp(goal.t, 0.08);
+        if (++goal.n > 90 || camera.position.distanceTo(goal.p) < 0.3) goal = null;
       }
       content.traverse((o) => { if (o.userData.float) o.position.y = 5 + Math.sin(t * 2 + o.id) * 0.25; });
       controls.update(); renderer.render(scene, camera);
@@ -174,28 +288,45 @@ export default function Explore3D() {
   useEffect(() => {
     const t = three.current; if (!t) return;
     t.content.clear();
-    const ring = (items: Item[], R: number, make: (i: Item) => THREE.Group) =>
+    const village = (items: Item[], title: string, ico?: string) => {
+      const n = items.length, R = 10 + n * 1.1;
+      const base = disc(R + 8, 0xfbe3d3); content.add(base);
+      const plaza = disc(4, 0xfff2dc); plaza.position.y = 0.1; content.add(plaza);
+      if (ico) { const e = emoji(ico, 4); e.position.y = 4.2; e.userData.float = true; content.add(e); }
+      const tl = label(title, 1.5, true, true); tl.position.y = 1.0; content.add(tl);
       items.forEach((it, i) => {
-        const g = make(it); const a = (i / items.length) * Math.PI * 2 - Math.PI / 2;
-        g.position.set(Math.cos(a) * R, 0, Math.sin(a) * R); g.userData.key = it.key; t.content.add(g);
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2, p = new THREE.Vector3(Math.cos(a) * R, 0, Math.sin(a) * R);
+        const g = plot({ ...it, kind: VILLAGE[i % VILLAGE.length] }, 1.2); g.position.copy(p); g.userData.key = it.key; content.add(g);
+        content.add(path(new THREE.Vector3(0, 0, 0), p, 0.7));
       });
+      t.goTo(new THREE.Vector3(0, R * 0.9 + 8, R * 1.45 + 10), new THREE.Vector3(0, 1, 0));
+    };
+    const content = t.content;
     if (level === "categories") {
-      ring(CATEGORIES.map((c, i) => ({ key: c.id, label: c.shortName, emoji: EMOJI[i], color: hue(i, CATEGORIES.length) })), 27, island);
-      t.goTo(new THREE.Vector3(0, 34, 46), new THREE.Vector3(0, 0, 0));
+      buildWorld(content);
+      t.goTo(new THREE.Vector3(0, 50, 72), new THREE.Vector3(0, 0, 2));
     } else if (level === "formats" && cat) {
-      ring(cat.formats.map((f, i) => ({ key: f.id, label: f.name, color: hue(i, cat.formats.length, 62) })), 10 + cat.formats.length, pavilion);
-      t.goTo(new THREE.Vector3(0, 15, 24), new THREE.Vector3(0, 1, 0));
+      const idx = CATEGORIES.findIndex((c) => c.id === cat.id);
+      village(cat.formats.map((f, i) => ({ key: f.id, label: f.name, color: hue(i, cat.formats.length, 62) })), cat.shortName, EMOJI[idx]);
     } else if (level === "variants" && fmt) {
-      ring(fmt.variants.map((v, i) => ({ key: v, label: v, color: hue(i, fmt.variants.length, 62) })), 10 + fmt.variants.length, pavilion);
-      t.goTo(new THREE.Vector3(0, 15, 24), new THREE.Vector3(0, 1, 0));
+      village(fmt.variants.map((v, i) => ({ key: v, label: v, color: hue(i, fmt.variants.length, 62) })), fmt.name);
     } else if (level === "hall" && cat) {
-      const n = cat.services.length, R = Math.max(9, n * 0.5);
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(R + 3, R + 3.4, 0.6, 48), mat(0x3a2530)); floor.position.y = -0.3; t.content.add(floor);
-      const stage = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.4, 32), mat(0xd9a441, { metalness: 0.4 })); stage.position.y = 0.1; t.content.add(stage);
-      const ch = label(`${fmt?.name ?? ""}${sel.variant ? " · " + sel.variant : ""}`, 1.4); ch.position.y = 4; t.content.add(ch);
-      ring(cat.services.map((s, i) => ({ key: s.id, label: s.name.replace(/\s*\(.*\)/, ""), color: hue(i, n, 55) })), R, (it) => booth(it, api.current.picked.includes(it.key)));
-      t.goTo(new THREE.Vector3(0, R * 0.8 + 4, R * 1.5 + 4), new THREE.Vector3(0, 1, 0));
+      // light, open hall: low wall, no columns, two staggered rings of booths so every name stays readable
+      const n = cat.services.length, R = Math.max(9, n * 0.4), two = n > 14, Rmax = two ? R + 2.8 : R, Rw = Rmax + 3.5;
+      content.add(cyl(Rw, Rw + 0.4, 0.6, 0xf6ebe0, 0, -0.3, 0, 64), cyl(Rw - 1.2, Rw - 1.2, 0.05, 0xead5c2, 0, 0.02, 0, 64));
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(Rw, Rw, 4, 64, 1, true), new THREE.MeshStandardMaterial({ color: 0x9a4aa8, side: THREE.BackSide, roughness: 0.85 }));
+      wall.position.y = 2; content.add(noRay(wall));
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(Rw, 0.22, 8, 96), mat(GOLD)); rim.rotation.x = Math.PI / 2; rim.position.y = 4; content.add(noRay(rim));
+      content.add(cyl(3.2, 3.2, 0.35, 0xd9a441, 0, 0.1, 0, 40));
+      const hl = label(`${fmt?.name ?? ""}${sel.variant ? " - " + sel.variant : ""}`, 1.3, true, true); hl.position.y = 0.6; content.add(hl);
+      cat.services.forEach((s2, i) => {
+        const it: Item = { key: s2.id, label: s2.name.replace(/\s*\(.*\)/, ""), color: hue(i, n, 55) };
+        const g = booth(it, api.current.picked.includes(it.key)), a = (i / n) * Math.PI * 2 - Math.PI / 2, r = two && i % 2 ? Rmax : R;
+        g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); g.rotation.y = -a - Math.PI / 2; g.userData.key = it.key; content.add(g);
+      });
+      t.goTo(new THREE.Vector3(0, Rmax * 1.1 + 12, Rmax * 1.0 + 12), new THREE.Vector3(0, 0.5, 0));
     }
+    t.content.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = level !== "hall"; m.receiveShadow = true; } });
   }, [level, cat, fmt, sel.variant]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* highlight picked booths without rebuilding */
@@ -214,8 +345,8 @@ export default function Explore3D() {
   const findVendors = () =>
     nav(`/events/${cat!.slug}/${fmt!.id}/${sel.variant ? slug(sel.variant) : "all"}/vendors?s=${picked.join(",")}`);
 
-  const title = { categories: "Pick an island", formats: cat?.name, variants: fmt?.name, hall: "Pick the services you need" }[level];
-  const crumbs = [cat?.shortName, fmt?.name, sel.variant].filter(Boolean).join("  ›  ");
+  const title = { categories: "Pick an event category", formats: cat?.name, variants: fmt?.name, hall: "Pick the services you need" }[level];
+  const crumbs = [cat?.shortName, fmt?.name, sel.variant].filter(Boolean).join(" > ");
 
   if (noGL) return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#fdf1ec] p-6 text-center text-[#4a3a40]">
@@ -237,8 +368,26 @@ export default function Explore3D() {
         </div>
         <span className="w-24" />
       </div>
+      <div className="absolute bottom-16 left-4 flex flex-col gap-2">
+        {([
+          [ZoomIn, "Zoom in", () => three.current?.zoom(0.8)],
+          [ZoomOut, "Zoom out", () => three.current?.zoom(1.25)],
+          [RotateCcw, "Rotate left", () => three.current?.orbit(0.35)],
+          [RotateCw, "Rotate right", () => three.current?.orbit(-0.35)],
+          [Home, "Reset view", () => three.current?.reset()],
+        ] as const).map(([Icon, name, fn]) => (
+          <button key={name} onClick={fn} aria-label={name} title={name}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-[#b0546b]/30 bg-white/90 text-[#4a3a40] shadow hover:bg-white">
+            <Icon size={18} />
+          </button>
+        ))}
+        <button onClick={() => { three.current?.spin(!spinning); setSpinning(!spinning); }} aria-pressed={spinning} title="Auto-rotate"
+          className={`h-10 rounded-full border border-[#b0546b]/30 px-3 text-xs font-semibold shadow ${spinning ? "bg-[#b0546b] text-white" : "bg-white/90 text-[#4a3a40]"}`}>
+          Spin
+        </button>
+      </div>
       <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-4 py-1.5 text-xs text-[#8c7a80]">
-        Drag to look around, scroll to zoom, click to choose
+        Drag to rotate | right-drag to move | scroll to zoom | click to choose
       </p>
 
       {level === "hall" && cat && (
