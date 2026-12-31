@@ -8,6 +8,7 @@ import { ArrowLeft, RotateCcw, RotateCw, Search, ZoomIn, ZoomOut, Home } from "l
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CATEGORIES, getCategory } from "@/lib/eventTaxonomy";
+import { landmark } from "./landmarks";
 
 const ACCENT = "#b0546b";
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -15,7 +16,7 @@ const EMOJI = ["\u{1F48D}","\u{1F3E2}","\u{1F389}","\u{1F393}","\u{1F3A4}","\u{1
 const hue = (i: number, n: number, l = 58) => new THREE.Color().setHSL((i / n + 0.93) % 1, 0.55, l / 100);
 
 type Sel = { cat?: string; fmt?: string; variant?: string };
-type Item = { key: string; label: string; emoji?: string; color: THREE.Color; kind?: string };
+type Item = { key: string; label: string; emoji?: string; color: THREE.Color; kind?: string; building?: THREE.Group };
 
 /* ---------- small three helpers ---------- */
 const GOLD = 0xf0b429;
@@ -148,7 +149,7 @@ function plot(it: Item, labelSize = 1.5): THREE.Group {
   });
   [0xff4f7b, 0xffd23f, 0xffffff, 0xff8a3d, 0xc65bff, 0xff4f7b, 0xffd23f].forEach((c, i) =>
     g.add(box(0.28, 0.28, 0.28, c, -1.8 + i * 0.6, 0.85, 3.05)));
-  const m = model(it.kind ?? "house", it.color); m.position.y = 0.7; g.add(m);
+  const m = it.building ?? model(it.kind ?? "house", it.color); m.position.y = 0.7; g.add(m);
   const l = label(it.label, labelSize, false, true); l.position.y = 7; g.add(l);
   return g;
 }
@@ -364,7 +365,10 @@ export default function Explore3D() {
       t.goTo(new THREE.Vector3(0, 50, 72), new THREE.Vector3(0, 0, 2));
     } else if (level === "formats" && cat) {
       const idx = CATEGORIES.findIndex((c) => c.id === cat.id);
-      village(cat.formats.map((f, i) => ({ key: f.id, label: f.name, color: hue(i, cat.formats.length, 62) })), cat.shortName, EMOJI[idx]);
+      village(cat.formats.map((f, i) => {
+        const color = hue(i, cat.formats.length, 62);
+        return { key: f.id, label: f.name, color, building: landmark(cat.name, f.name) };
+      }), cat.shortName, EMOJI[idx]);
     } else if (level === "variants" && fmt) {
       village(fmt.variants.map((v, i) => ({ key: v, label: v, color: hue(i, fmt.variants.length, 62) })), fmt.name);
     } else if (level === "hall" && cat) {
